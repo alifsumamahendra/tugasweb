@@ -1,0 +1,339 @@
+// Data keranjang belanja
+let cart = [];
+let currentSlide = 0;
+const totalSlides = 3;
+let autoSlideInterval;
+
+// Load cart dari localStorage
+function loadCart() {
+    const savedCart = localStorage.getItem('coffeeCart');
+    if (savedCart) {
+        cart = JSON.parse(savedCart);
+        updateCartDisplay();
+        updateCartCount();
+    }
+}
+
+// Save cart ke localStorage
+function saveCart() {
+    localStorage.setItem('coffeeCart', JSON.stringify(cart));
+}
+
+// Update tampilan keranjang
+function updateCartDisplay() {
+    const cartItemsElement = document.getElementById('cartItems');
+    const cartTotalElement = document.getElementById('cartTotal');
+    
+    if (!cartItemsElement) return;
+    
+    if (cart.length === 0) {
+        cartItemsElement.innerHTML = '<div style="text-align: center; padding: 2rem; color: #999;">✨ Keranjang masih kosong ✨</div>';
+        if (cartTotalElement) cartTotalElement.innerText = '0';
+        return;
+    }
+    
+    let total = 0;
+    cartItemsElement.innerHTML = cart.map((item, index) => {
+        const itemTotal = item.price * item.quantity;
+        total += itemTotal;
+        return `
+            <div class="cart-item">
+                <div class="cart-item-info">
+                    <h4>${item.name}</h4>
+                    <p>Rp ${item.price.toLocaleString()}</p>
+                </div>
+                <div class="cart-item-controls">
+                    <button onclick="updateQuantity(${index}, -1)">-</button>
+                    <span style="min-width: 30px; text-align: center;">${item.quantity}</span>
+                    <button onclick="updateQuantity(${index}, 1)">+</button>
+                    <button onclick="removeItem(${index})" style="background: #ff4444; color: white; border-color: #ff4444;">×</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    if (cartTotalElement) {
+        cartTotalElement.innerText = total.toLocaleString();
+    }
+}
+
+// Update quantity item
+function updateQuantity(index, change) {
+    if (cart[index]) {
+        const newQuantity = cart[index].quantity + change;
+        if (newQuantity <= 0) {
+            cart.splice(index, 1);
+        } else {
+            cart[index].quantity = newQuantity;
+        }
+        saveCart();
+        updateCartDisplay();
+        updateCartCount();
+    }
+}
+
+// Remove item dari keranjang
+function removeItem(index) {
+    cart.splice(index, 1);
+    saveCart();
+    updateCartDisplay();
+    updateCartCount();
+}
+
+// Update counter di icon cart
+function updateCartCount() {
+    const cartCountElements = document.querySelectorAll('#cartCount');
+    const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+    cartCountElements.forEach(el => {
+        if (el) el.innerText = totalItems;
+    });
+}
+
+// Add to cart function
+function addToCart(name, price) {
+    const existingItem = cart.find(item => item.name === name);
+    
+    if (existingItem) {
+        existingItem.quantity++;
+    } else {
+        cart.push({
+            name: name,
+            price: price,
+            quantity: 1
+        });
+    }
+    
+    saveCart();
+    updateCartDisplay();
+    updateCartCount();
+    
+    // Animasi feedback
+    const btn = event.target;
+    const originalText = btn.innerText;
+    const originalBg = btn.style.backgroundColor;
+    btn.innerText = '✓ Berhasil Ditambahkan!';
+    btn.style.backgroundColor = '#4CAF50';
+    btn.style.borderColor = '#4CAF50';
+    btn.style.color = 'white';
+    setTimeout(() => {
+        btn.innerText = originalText;
+        btn.style.backgroundColor = originalBg;
+        btn.style.borderColor = '';
+        btn.style.color = '';
+    }, 1000);
+}
+
+// Open/Close cart sidebar
+function openCart() {
+    const sidebar = document.getElementById('cartSidebar');
+    const overlay = document.getElementById('cartOverlay');
+    if (sidebar && overlay) {
+        sidebar.classList.add('open');
+        overlay.classList.add('active');
+        updateCartDisplay();
+    }
+}
+
+function closeCart() {
+    const sidebar = document.getElementById('cartSidebar');
+    const overlay = document.getElementById('cartOverlay');
+    if (sidebar && overlay) {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
+}
+
+// Order via WhatsApp
+function orderNow() {
+    if (cart.length === 0) {
+        alert('❌ Keranjang masih kosong! Silakan tambahkan menu terlebih dahulu.');
+        return;
+    }
+    
+    let orderList = '';
+    let total = 0;
+    
+    cart.forEach((item, index) => {
+        orderList += `${index + 1}. ${item.name} x${item.quantity} = Rp ${(item.price * item.quantity).toLocaleString()}\n`;
+        total += item.price * item.quantity;
+    });
+    
+    const message = `Halo, saya mau pesan:\n\n${orderList}\n━━━━━━━━━━━━━━━━\n💰 Total: Rp ${total.toLocaleString()}\n\nTerima kasih! 🙏`;
+    const encodedMessage = encodeURIComponent(message);
+    const phoneNumber = '6281234567890';
+    const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
+    
+    window.open(whatsappUrl, '_blank');
+}
+
+// ============ SLIDER FUNCTIONS ============
+function initSlider() {
+    const track = document.getElementById('sliderTrack');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const dotsContainer = document.getElementById('sliderDots');
+    
+    if (!track) return;
+    
+    // Create dots
+    if (dotsContainer) {
+        dotsContainer.innerHTML = '';
+        for (let i = 0; i < totalSlides; i++) {
+            const dot = document.createElement('div');
+            dot.classList.add('dot');
+            if (i === currentSlide) dot.classList.add('active');
+            dot.addEventListener('click', () => goToSlide(i));
+            dotsContainer.appendChild(dot);
+        }
+    }
+    
+    function updateDots() {
+        const dots = document.querySelectorAll('.dot');
+        dots.forEach((dot, index) => {
+            if (index === currentSlide) {
+                dot.classList.add('active');
+            } else {
+                dot.classList.remove('active');
+            }
+        });
+    }
+    
+    function goToSlide(index) {
+        if (index < 0) index = 0;
+        if (index >= totalSlides) index = totalSlides - 1;
+        currentSlide = index;
+        track.style.transform = `translateX(-${currentSlide * 33.333}%)`;
+        updateDots();
+    }
+    
+    function nextSlide() {
+        if (currentSlide < totalSlides - 1) {
+            goToSlide(currentSlide + 1);
+        } else {
+            goToSlide(0);
+        }
+    }
+    
+    function prevSlide() {
+        if (currentSlide > 0) {
+            goToSlide(currentSlide - 1);
+        } else {
+            goToSlide(totalSlides - 1);
+        }
+    }
+    
+    if (prevBtn) prevBtn.addEventListener('click', prevSlide);
+    if (nextBtn) nextBtn.addEventListener('click', nextSlide);
+    
+    // Auto slide every 5 seconds
+    function startAutoSlide() {
+        autoSlideInterval = setInterval(nextSlide, 5000);
+    }
+    
+    function stopAutoSlide() {
+        if (autoSlideInterval) {
+            clearInterval(autoSlideInterval);
+        }
+    }
+    
+    startAutoSlide();
+    
+    // Pause auto slide on hover
+    const sliderContainer = document.querySelector('.slider-container');
+    if (sliderContainer) {
+        sliderContainer.addEventListener('mouseenter', stopAutoSlide);
+        sliderContainer.addEventListener('mouseleave', startAutoSlide);
+    }
+    
+    goToSlide(0);
+}
+
+// ============ ADD TO CART BUTTONS ============
+function initAddToCartButtons() {
+    const addButtons = document.querySelectorAll('.add-to-cart');
+    
+    addButtons.forEach(button => {
+        button.removeEventListener('click', handleAddToCart);
+        button.addEventListener('click', handleAddToCart);
+    });
+}
+
+function handleAddToCart(event) {
+    event.stopPropagation();
+    const menuItem = event.target.closest('.menu-item');
+    if (menuItem) {
+        const name = menuItem.getAttribute('data-name');
+        const price = parseInt(menuItem.getAttribute('data-price'));
+        if (name && price) {
+            addToCart(name, price);
+        }
+    }
+}
+
+// ============ CONTACT FORM ============
+function initContactForm() {
+    const form = document.getElementById('contactForm');
+    if (form) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name')?.value;
+            const email = document.getElementById('email')?.value;
+            const message = document.getElementById('message')?.value;
+            
+            if (name && email && message) {
+                alert(`✨ Terima kasih ${name}! Pesan Anda telah terkirim. Kami akan segera merespon. ✨`);
+                form.reset();
+            } else {
+                alert('⚠️ Mohon isi semua field yang diperlukan.');
+            }
+        });
+    }
+}
+
+// ============ INITIALIZE ALL ============
+document.addEventListener('DOMContentLoaded', () => {
+    // Load cart dari localStorage
+    loadCart();
+    
+    // Initialize slider jika ada di halaman home
+    if (document.getElementById('sliderTrack')) {
+        initSlider();
+    }
+    
+    // Initialize add to cart buttons
+    initAddToCartButtons();
+    
+    // Initialize contact form
+    initContactForm();
+    
+    // Cart icon click handler
+    const cartIcon = document.getElementById('cartIcon');
+    if (cartIcon) {
+        cartIcon.addEventListener('click', openCart);
+    }
+    
+    // Close cart handlers
+    const closeCartBtn = document.getElementById('closeCart');
+    const cartOverlay = document.getElementById('cartOverlay');
+    
+    if (closeCartBtn) {
+        closeCartBtn.addEventListener('click', closeCart);
+    }
+    
+    if (cartOverlay) {
+        cartOverlay.addEventListener('click', closeCart);
+    }
+    
+    // Order button handler
+    const orderBtn = document.getElementById('orderBtn');
+    if (orderBtn) {
+        orderBtn.addEventListener('click', orderNow);
+    }
+    
+    // Observer untuk mendeteksi perubahan DOM (untuk menu yang mungkin ditambahkan dinamis)
+    const observer = new MutationObserver(() => {
+        initAddToCartButtons();
+    });
+    
+    observer.observe(document.body, { childList: true, subtree: true });
+});
